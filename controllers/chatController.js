@@ -3,6 +3,7 @@ const Conversation = require('../models/chat');
 const Message = require('../models/message');
 const User = require('../models/user');
 const { uploadToR2 } = require('../config/r2');
+const { normalizePhone } = require('../utils/phone');
 
 const MESSAGE_PAGE_SIZE = 50;
 
@@ -40,28 +41,9 @@ const loadMessages = async (conversationId, query = {}) => {
 
 exports.MESSAGE_POPULATE = MESSAGE_POPULATE;
 
-// mobile lets the buyer's chat know whether to ask for a number, and lets admins call them.
-// Only the buyer's own thread and the admin-only routes return it.
-const PARTICIPANT_FIELDS = 'name email avatar role mobile';
-
-/**
- * Accepts what people actually type ("98765 43210", "+91-98765-43210", "098765...")
- * and returns "+<country><number>", or null. A bare 10-digit number is taken as Indian.
- */
-const normalizePhone = (input) => {
-  const raw = String(input || '').trim();
-  let digits = raw.replace(/\D/g, '');
-  if (raw.startsWith('00')) digits = digits.slice(2);
-  else if (!raw.startsWith('+') && digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
-
-  if (!raw.startsWith('+') && !raw.startsWith('00') && digits.length === 10) {
-    return /^[6-9]/.test(digits) ? `+91${digits}` : null;
-  }
-  if (digits.startsWith('91') && digits.length === 12) {
-    return /^[6-9]/.test(digits.slice(2)) ? `+${digits}` : null;
-  }
-  return digits.length >= 8 && digits.length <= 15 ? `+${digits}` : null;
-};
+// mobile/whatsapp let the buyer's chat know whether to ask for a number, and let admins call them.
+// Only the buyer's own thread and the admin-only routes return them.
+const PARTICIPANT_FIELDS = 'name email avatar role mobile whatsapp';
 
 // Buyer saves the number support can call them on
 exports.saveChatPhone = async (req, res) => {
@@ -71,8 +53,11 @@ exports.saveChatPhone = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Please enter a valid mobile number.' });
     }
     const userId = req.user.userId || req.user._id;
-    const user = await User.findByIdAndUpdate(userId, { mobile: phone }, { new: true }).select('mobile');
+    const user = await User.findById(userId).select('mobile whatsapp');
     if (!user) return res.status(404).json({ success: false, message: 'User not found' });
+    user.mobile = phone;
+    if (!user.whatsapp) user.whatsapp = phone;
+    await user.save({ validateModifiedOnly: true });
     res.status(200).json({ success: true, mobile: user.mobile });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Could not save the number. Please try again.' });
