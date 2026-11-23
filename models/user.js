@@ -42,6 +42,10 @@ const UserSchema = new mongoose.Schema({
   mobile:{
     type:String
   },
+  // Stored as "+<country><number>" (see utils/phone.js); used for admin WhatsApp links
+  whatsapp: {
+    type: String
+  },
   role:{
     type:String,
     required:true,

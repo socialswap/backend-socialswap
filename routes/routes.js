@@ -27,7 +27,7 @@ const cache = (seconds) => (req, res, next) => {
 const { signup } = require('../controllers/signup');
 const { login } = require('../controllers/login');
 const { googleLogin } = require('../controllers/googleAuth');
-const { sendEmailOtp, verifyEmailOtp } = require('../controllers/emailOtpAuth');
+const { getContactNumbers, saveContactNumbers } = require('../controllers/contactNumbers');
 const { getCart, addToCart, removeFromCart, updateCartItem, clearCart } = require('../controllers/cart');
 const {getUserProfile,updateUserProfile, updateUserRole, deleteUser, getUser, getAllUsers, changePassword, adminUpdateUser, uploadAvatar, checkUsernameAvailability, getPublicUserProfile} = require('../controllers/profile')
 const multer = require('multer');
@@ -70,8 +70,6 @@ router.get('/channels/:id', cache(300), getChannel);               // 5 min cach
 router.post('/auth/signup',signup);
 router.post('/auth/login', login);
 router.post('/auth/google', googleLogin);
-router.post('/auth/email/send-otp', sendEmailOtp);
-router.post('/auth/email/verify', verifyEmailOtp);
 
 // Create a new channel
 router.post('/channels', uploadFields,validateImageCount, auth, createChannel);
@@ -113,6 +111,8 @@ router.put('/cart/update/:channelId', auth, updateCartItem);
 // Route to clear the entire cart
 router.delete('/cart/clear', auth, clearCart);
 
+router.get('/profile/contact', auth, getContactNumbers);
+router.put('/profile/contact', auth, saveContactNumbers);
 router.get('/profile', auth, getUserProfile);
 router.put('/profile', auth, updateUserProfile);
 router.post('/profile/avatar', auth, upload.single('avatar'), uploadAvatar);
